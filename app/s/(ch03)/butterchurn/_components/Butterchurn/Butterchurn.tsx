@@ -27,29 +27,46 @@ export default function ButterchurnScreen() {
             <Select
               label="preset"
               value={prefs.preset}
-              options={names.length ? names.map((name) => ({ value: name, label: name })) : [{ value: prefs.preset, label: "loading presets…" }]}
+              options={names.length ? names.map((name) => ({
+                value: name,
+                label: name,
+                skipStep: prefs.excluded.includes(name),
+                indicator: prefs.excluded.includes(name)
+                  ? { tone: "danger" as const, label: "Skipped in rotation" }
+                  : { tone: "signal" as const, label: "In rotation" },
+              })) : [{ value: prefs.preset, label: "loading presets…" }]}
               onChange={controls.setPreset}
               className="w-full max-w-full sm:max-w-none"
             />
-            <div className="flex w-full basis-full flex-wrap gap-2">
-              <PanelButton onClick={() => controls.step(-1)} disabled={names.length < 2}>← prev</PanelButton>
-              <PanelButton onClick={() => controls.step(1)} disabled={names.length < 2}>next →</PanelButton>
+            <div className="flex w-full basis-full flex-wrap items-center gap-2">
               <PanelButton onClick={controls.toggleExcluded} disabled={!names.length} aria-pressed={skipped}>
                 {skipped ? "include scene" : "skip scene"}
               </PanelButton>
+              <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
+                {names.length ? (
+                  <>
+                    <span aria-hidden className="text-signal">●</span> {names.filter((name) => !prefs.excluded.includes(name)).length} in rotation
+                    <span aria-hidden className="ml-2 text-danger">●</span> {names.filter((name) => prefs.excluded.includes(name)).length} skipped
+                  </>
+                ) : "loading engine…"}
+              </p>
             </div>
-            <p className="w-full basis-full text-[10px] uppercase tracking-[0.12em] text-muted">
-              {names.length ? `${names.length - prefs.excluded.length} scenes in rotation` : "loading engine…"}
-              {skipped ? " · skipped on next / auto" : ""}
-            </p>
           </ControlSection>
 
           <ControlSection label="transitions" info="Auto changes presets inside this screen. Turn it off to stay with one scene.">
-            <Toggle label="Auto advance" checked={prefs.autoAdvance} onChange={controls.setAutoAdvance} />
-            {prefs.autoAdvance ? (
-              <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} />
-            ) : null}
-            <Slider label="Blend" value={prefs.blendSeconds} min={0} max={8} step={0.5} onChange={controls.setBlendSeconds} format={(v) => `${v.toFixed(1)}s`} />
+            <div className="@container w-full min-w-0 basis-full">
+              <div className="grid grid-cols-1 gap-1.5 @min-[26rem]:grid-cols-2">
+                <div className="flex min-w-0 flex-col items-center justify-center gap-3 border border-line/30 p-2">
+                  <Toggle label="Auto advance" checked={prefs.autoAdvance} onChange={controls.setAutoAdvance} className="w-42 max-w-full" />
+                  {prefs.autoAdvance ? (
+                    <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} className="max-w-none!" />
+                  ) : null}
+                </div>
+                <div className="min-w-0 border border-line/30 p-2 *:max-w-none!">
+                  <Slider label="Blend" value={prefs.blendSeconds} min={0} max={8} step={0.5} onChange={controls.setBlendSeconds} format={(v) => `${v.toFixed(1)}s`} />
+                </div>
+              </div>
+            </div>
           </ControlSection>
 
           <VisualizerSection visualizer={controls.visualizer} info={{ source: "Use the Monitron extension, microphone, or no audio. The page consumes the existing 32-band bus without another FFT." }} />

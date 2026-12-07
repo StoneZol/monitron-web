@@ -16,6 +16,10 @@ export type SelectOption<T extends string = string> = {
   label: string;
   /** Shown but not selectable */
   disabled?: boolean;
+  /** Selectable from the list, but skipped by the previous/next buttons. */
+  skipStep?: boolean;
+  /** Optional status light shown beside the selected value and list item. */
+  indicator?: { tone: "signal" | "danger"; label: string };
 };
 
 type SelectProps<T extends string = string> = {
@@ -39,11 +43,11 @@ function stepEnabledIndex<T extends string>(
   if (options.length === 0) return null;
   const enabled = options
     .map((o, i) => ({ o, i }))
-    .filter(({ o }) => !o.disabled);
+    .filter(({ o }) => !o.disabled && !o.skipStep);
   if (enabled.length === 0) return null;
 
   let pos = enabled.findIndex(({ o }) => o.value === current);
-  if (pos < 0) pos = 0;
+  if (pos < 0) pos = delta === 1 ? 0 : enabled.length - 1;
   else pos = (pos + delta + enabled.length) % enabled.length;
   return enabled[pos]!.o.value;
 }
@@ -64,7 +68,9 @@ export function Select<T extends string>({
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const selected = options.find((o) => o.value === value) ?? options[0];
-  const canStep = options.filter((o) => !o.disabled).length > 1;
+  const stepOptions = options.filter((o) => !o.disabled && !o.skipStep);
+  const canStep = stepOptions.length > 1 ||
+    (stepOptions.length === 1 && stepOptions[0].value !== value);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -168,7 +174,23 @@ export function Select<T extends string>({
               open && "border-cyan text-cyan",
             )}
           >
-            <span className="truncate">{selected?.label ?? value}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              {selected?.indicator ? (
+                <>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      selected.indicator.tone === "danger"
+                        ? "bg-danger shadow-[0_0_6px_var(--danger)]"
+                        : "bg-signal shadow-[0_0_6px_var(--signal)]",
+                    )}
+                  />
+                  <span className="sr-only">{selected.indicator.label}: </span>
+                </>
+              ) : null}
+              <span className="truncate">{selected?.label ?? value}</span>
+            </span>
             <span className="shrink-0 text-magenta" aria-hidden>
               {open ? "▴" : "▾"}
             </span>
@@ -205,7 +227,7 @@ export function Select<T extends string>({
                           type="button"
                           disabled={optDisabled}
                           className={cn(
-                            "flex w-full px-2 py-1.5 text-left text-[10px] uppercase tracking-[0.18em]",
+                            "flex w-full items-center gap-2 px-2 py-1.5 text-left text-[10px] uppercase tracking-[0.18em]",
                             optDisabled
                               ? "cursor-not-allowed text-muted opacity-40"
                               : active
@@ -218,7 +240,21 @@ export function Select<T extends string>({
                             setOpen(false);
                           }}
                         >
-                          {opt.label}
+                          {opt.indicator ? (
+                            <>
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  "size-1.5 shrink-0 rounded-full",
+                                  opt.indicator.tone === "danger"
+                                    ? "bg-danger shadow-[0_0_6px_var(--danger)]"
+                                    : "bg-signal shadow-[0_0_6px_var(--signal)]",
+                                )}
+                              />
+                              <span className="sr-only">{opt.indicator.label}: </span>
+                            </>
+                          ) : null}
+                          <span className="min-w-0 truncate" title={opt.label}>{opt.label}</span>
                         </button>
                       </li>
                     );

@@ -59,12 +59,6 @@ export default function useButterchurnHook() {
 
   const patch = (change: Partial<ButterchurnPrefs>) => writePrefs({ ...readPrefs(), ...change });
   const available = names.filter((name) => !prefs.excluded.includes(name));
-  const step = (direction: 1 | -1) => {
-    if (!available.length) return;
-    const index = available.indexOf(prefs.preset);
-    patch({ preset: available[(index + direction + available.length) % available.length] });
-  };
-
   useEffect(() => {
     if (!prefs.autoAdvance || available.length < 2) return;
     const timer = window.setInterval(() => {
@@ -83,7 +77,6 @@ export default function useButterchurnHook() {
     setNames,
     visualizer,
     setPreset: (preset: string) => patch({ preset }),
-    step,
     setAutoAdvance: (autoAdvance: boolean) => patch({ autoAdvance }),
     setIntervalSeconds: (intervalSeconds: number) => patch({ intervalSeconds }),
     setBlendSeconds: (blendSeconds: number) => patch({ blendSeconds }),
