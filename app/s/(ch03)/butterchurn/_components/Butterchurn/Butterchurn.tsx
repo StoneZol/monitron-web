@@ -29,6 +29,7 @@ export default function ButterchurnScreen() {
           <ControlSection label="scenes" info="MilkDrop 2 presets rendered by Butterchurn. Choose a scene or let the playlist advance.">
             <Select
               label="preset"
+              searchable
               value={prefs.preset}
               options={names.length ? names.map((name) => ({
                 value: name,
@@ -77,8 +78,8 @@ export default function ButterchurnScreen() {
           <ControlSection label="transitions" info="Auto changes presets inside this screen. Turn it off to stay with one scene.">
             <div className="@container w-full min-w-0 basis-full">
               <div className="grid grid-cols-1 gap-1.5 @min-[26rem]:grid-cols-2">
-                <div className="flex min-w-0 flex-col items-center justify-center gap-3 border border-line/30 p-2">
-                  <Toggle label="Auto advance" checked={prefs.autoAdvance} onChange={controls.setAutoAdvance} className="w-42 max-w-full" />
+                <div className="flex min-w-0 flex-col items-stretch justify-center gap-3 border border-line/30 p-2">
+                  <Toggle label="Auto advance" checked={prefs.autoAdvance} onChange={controls.setAutoAdvance} className="max-w-none!" />
                   {prefs.autoAdvance ? (
                     <>
                       <Toggle
@@ -86,14 +87,14 @@ export default function ButterchurnScreen() {
                         checked={prefs.onlyFavorites}
                         onChange={controls.setOnlyFavorites}
                         info="Auto advance through starred scenes only. Skipped scenes stay excluded."
-                        className="w-42 max-w-full"
+                        className="max-w-none!"
                       />
                       <Toggle
                         label="Random order"
                         checked={prefs.randomOrder}
                         onChange={controls.setRandomOrder}
                         info="Pick a random next scene without repeating the current one. Skip and favorites filters still apply."
-                        className="w-42 max-w-full"
+                        className="max-w-none!"
                       />
                       <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} className="max-w-none!" />
                     </>
