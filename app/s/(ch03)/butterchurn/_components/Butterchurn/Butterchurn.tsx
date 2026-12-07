@@ -113,7 +113,7 @@ export default function ButterchurnScreen() {
             </div>
           </ControlSection>
 
-          <ControlSection label="mixer" info="Render a second live scene from the same audio bus and blend it over the main scene.">
+          <ControlSection label="mixer" info="Run two presets together in one Butterchurn feedback render, using the same audio bus.">
             <Toggle label="Enable mixer" checked={prefs.mixer.enabled} onChange={controls.setMixerEnabled} className="w-full max-w-none!" />
             {prefs.mixer.enabled ? (
               <>

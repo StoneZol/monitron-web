@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { VizBands } from "@/lib/audioBus";
-import { butterchurnAudioProfile } from "@/lib/butterchurnAudioProfiles";
+import { butterchurnAudioProfile, butterchurnMixedAudioProfile } from "@/lib/butterchurnAudioProfiles";
 import { connectButterchurnBus } from "@/lib/butterchurnBus";
 import { scaledPixelRatio } from "@/lib/renderScale";
 import type { ButterchurnVisualizer } from "butterchurn";
@@ -63,18 +63,72 @@ function resizeLayer(canvas: HTMLCanvasElement, visualizer: ButterchurnVisualize
   visualizer.renderer.invAspecty = 1 / visualizer.renderer.aspecty;
 }
 
-function switchPreset(
+function holdNativeMix(visualizer: ButterchurnVisualizer, amount: number) {
+  const renderer = visualizer.renderer;
+  renderer.blending = true;
+  renderer.blendDuration = 1;
+  // calcTimeAndFPS advances time before it calculates blendProgress.
+  renderer.blendStartTime = renderer.time + 1 / renderer.fps - amount / 100;
+}
+
+type MixPair = { preset: string; mixPreset: string; enabled: boolean; mainCurrent: boolean };
+type SlotTransition = {
+  slot: "main" | "mix";
+  nextPreset: string;
+  startedAt: number;
+  durationMs: number;
+  fromAmount: number;
+  loaded: boolean;
+};
+
+function currentSlotAmount(pair: MixPair, mixAmount: number) {
+  return pair.mainCurrent ? 100 - mixAmount : mixAmount;
+}
+
+function swapNativeSlots(visualizer: ButterchurnVisualizer) {
+  const renderer = visualizer.renderer;
+  [renderer.preset, renderer.prevPreset] = [renderer.prevPreset, renderer.preset];
+  [renderer.presetEquationRunner, renderer.prevPresetEquationRunner] =
+    [renderer.prevPresetEquationRunner, renderer.presetEquationRunner];
+  [renderer.warpShader, renderer.prevWarpShader] = [renderer.prevWarpShader, renderer.warpShader];
+  [renderer.compShader, renderer.prevCompShader] = [renderer.prevCompShader, renderer.compShader];
+  [renderer.customShapes, renderer.prevCustomShapes] = [renderer.prevCustomShapes, renderer.customShapes];
+  [renderer.customWaveforms, renderer.prevCustomWaveforms] =
+    [renderer.prevCustomWaveforms, renderer.customWaveforms];
+  renderer.regVars = renderer.presetEquationRunner.mdVSRegs;
+}
+
+function replaceNativeSlot(
+  visualizer: ButterchurnVisualizer,
+  pair: MixPair,
+  presets: Record<string, unknown>,
+  slot: "main" | "mix",
+  name: string,
+) {
+  if (slot === "main") {
+    if (pair.mainCurrent) swapNativeSlots(visualizer);
+    visualizer.loadPreset(presets[name], 0);
+    pair.preset = name;
+    pair.mainCurrent = true;
+  } else {
+    if (!pair.mainCurrent) swapNativeSlots(visualizer);
+    visualizer.loadPreset(presets[name], 0);
+    pair.mixPreset = name;
+    pair.mainCurrent = false;
+  }
+}
+
+function fadeToNext(
   visualizer: ButterchurnVisualizer,
   canvas: HTMLCanvasElement,
   overlay: HTMLCanvasElement,
   fadeRef: { current: Animation | null },
-  nextPreset: unknown,
+  loadNext: () => void,
   blendSeconds: number,
 ) {
-  const interrupted = visualizer.renderer.blending || fadeRef.current !== null;
-  if (blendSeconds > 0 && interrupted) {
-    // Butterchurn can blend only two presets. Flatten the visible mix before
-    // replacing either one, then dissolve that frame over the new preset.
+  if (blendSeconds > 0) {
+    // Flatten the current frame before replacing either preset. This also
+    // preserves a transition that was already in progress.
     visualizer.render();
     const snapshot = overlay.ownerDocument.createElement("canvas");
     snapshot.width = canvas.width;
@@ -94,7 +148,7 @@ function switchPreset(
     overlay.height = snapshot.height;
     overlay.getContext("2d")?.drawImage(snapshot, 0, 0);
     overlay.style.opacity = "1";
-    visualizer.loadPreset(nextPreset, 0);
+    loadNext();
     const fade = overlay.animate(
       [{ opacity: 1 }, { opacity: 0 }],
       { duration: blendSeconds * 1000, easing: "ease-in-out", fill: "forwards" },
@@ -109,6 +163,21 @@ function switchPreset(
     fadeRef.current?.cancel();
     fadeRef.current = null;
     overlay.style.opacity = "0";
+    loadNext();
+  }
+}
+
+function switchPreset(
+  visualizer: ButterchurnVisualizer,
+  canvas: HTMLCanvasElement,
+  overlay: HTMLCanvasElement,
+  fadeRef: { current: Animation | null },
+  nextPreset: unknown,
+  blendSeconds: number,
+) {
+  if (visualizer.renderer.blending || fadeRef.current) {
+    fadeToNext(visualizer, canvas, overlay, fadeRef, () => visualizer.loadPreset(nextPreset, 0), blendSeconds);
+  } else {
     visualizer.loadPreset(nextPreset, blendSeconds);
   }
 }
@@ -118,22 +187,19 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const fadeRef = useRef<Animation | null>(null);
   const visualizerRef = useRef<ButterchurnVisualizer | null>(null);
-  const mixCanvasRef = useRef<HTMLCanvasElement>(null);
-  const mixOverlayRef = useRef<HTMLCanvasElement>(null);
-  const mixFadeRef = useRef<Animation | null>(null);
-  const mixVisualizerRef = useRef<ButterchurnVisualizer | null>(null);
   const mixLoadedRef = useRef("");
-  const engineRef = useRef<typeof import("butterchurn")["default"] | null>(null);
   const presetsRef = useRef<Record<string, unknown> | null>(null);
   const loadedRef = useRef("");
   const busLiveRef = useRef(busLive);
-  const currentRef = useRef({ preset, blendSeconds, mixPreset: mixer.preset, onNames, onPresetFallback, onMixPresetFallback });
-  const [engineEpoch, setEngineEpoch] = useState(0);
+  const pairRef = useRef<MixPair>({ preset: "", mixPreset: "", enabled: false, mainCurrent: true });
+  const transitionRef = useRef<SlotTransition | null>(null);
+  const displayMixAmountRef = useRef(mixer.amount);
+  const currentRef = useRef({ preset, blendSeconds, mixPreset: mixer.preset, mixBlendSeconds: mixer.blendSeconds, mixEnabled: mixer.enabled, mixAmount: mixer.amount, onNames, onPresetFallback, onMixPresetFallback });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    currentRef.current = { preset, blendSeconds, mixPreset: mixer.preset, onNames, onPresetFallback, onMixPresetFallback };
-  }, [preset, blendSeconds, mixer.preset, onNames, onPresetFallback, onMixPresetFallback]);
+    currentRef.current = { preset, blendSeconds, mixPreset: mixer.preset, mixBlendSeconds: mixer.blendSeconds, mixEnabled: mixer.enabled, mixAmount: mixer.amount, onNames, onPresetFallback, onMixPresetFallback };
+  }, [preset, blendSeconds, mixer.preset, mixer.blendSeconds, mixer.enabled, mixer.amount, onNames, onPresetFallback, onMixPresetFallback]);
 
   useEffect(() => {
     busLiveRef.current = busLive;
@@ -144,15 +210,47 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
     const presets = presetsRef.current;
     const canvas = canvasRef.current;
     const overlay = overlayRef.current;
-    if (!visualizer || !presets || !presets[preset] || loadedRef.current === preset || !canvas || !overlay) return;
+    if (!visualizer || !presets || !presets[preset] || !canvas || !overlay) return;
+    if (mixer.enabled && !presets[mixer.preset]) return;
+    const previous = pairRef.current;
+    // While mixing, the render loop fades and replaces one slot at a time.
+    if (previous.enabled && mixer.enabled) return;
+    if (previous.preset === preset && previous.enabled === mixer.enabled &&
+      (!mixer.enabled || previous.mixPreset === mixer.preset)) return;
     try {
-      switchPreset(visualizer, canvas, overlay, fadeRef, presets[preset], blendSeconds);
+      if (previous.enabled) {
+        holdNativeMix(visualizer, currentSlotAmount(previous, displayMixAmountRef.current));
+      }
+      transitionRef.current = null;
+      const nextPair: MixPair = {
+        preset,
+        mixPreset: mixer.enabled ? mixer.preset : "",
+        enabled: mixer.enabled,
+        mainCurrent: true,
+      };
+      if (mixer.enabled) {
+        fadeToNext(visualizer, canvas, overlay, fadeRef, () => {
+          if (previous.preset !== preset) visualizer.loadPreset(presets[preset], 0);
+          visualizer.loadPreset(presets[mixer.preset], 0);
+          nextPair.mainCurrent = false;
+          holdNativeMix(visualizer, currentSlotAmount(nextPair, currentRef.current.mixAmount));
+        }, mixer.blendSeconds);
+        mixLoadedRef.current = mixer.preset;
+        displayMixAmountRef.current = currentRef.current.mixAmount;
+      } else if (previous.enabled) {
+        fadeToNext(visualizer, canvas, overlay, fadeRef,
+          () => visualizer.loadPreset(presets[preset], 0), blendSeconds);
+        mixLoadedRef.current = "";
+      } else {
+        switchPreset(visualizer, canvas, overlay, fadeRef, presets[preset], blendSeconds);
+      }
       loadedRef.current = preset;
+      pairRef.current = nextPair;
       queueMicrotask(() => setError(null));
     } catch (reason) {
       queueMicrotask(() => setError(reason instanceof Error ? reason.message : String(reason)));
     }
-  }, [preset, blendSeconds]);
+  }, [preset, mixer.enabled, mixer.preset, blendSeconds, mixer.blendSeconds]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -180,7 +278,6 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
           .sort((a, b) => a.localeCompare(b));
         if (!names.length) throw new Error("No MilkDrop presets were loaded");
         const presets = Object.fromEntries(names.map((name) => [name, allPresets[name]]));
-        engineRef.current = engine;
         presetsRef.current = presets;
         currentRef.current.onNames(names);
 
@@ -195,12 +292,26 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
           visualizer,
           vizRef,
           () => busLiveRef.current,
-          () => butterchurnAudioProfile(loadedRef.current),
+          () => pairRef.current.enabled
+            ? butterchurnMixedAudioProfile(loadedRef.current, mixLoadedRef.current, displayMixAmountRef.current / 100)
+            : butterchurnAudioProfile(loadedRef.current),
         );
         const chosen = presets[currentRef.current.preset] ? currentRef.current.preset : names[0];
         if (chosen !== currentRef.current.preset) currentRef.current.onPresetFallback(chosen);
         visualizer.loadPreset(presets[chosen], 0);
         loadedRef.current = chosen;
+        if (currentRef.current.mixEnabled) {
+          const requestedMix = currentRef.current.mixPreset;
+          const chosenMix = presets[requestedMix] ? requestedMix : names.find((name) => name !== chosen) ?? names[0];
+          if (chosenMix !== requestedMix) currentRef.current.onMixPresetFallback(chosenMix);
+          visualizer.loadPreset(presets[chosenMix], 0);
+          mixLoadedRef.current = chosenMix;
+          pairRef.current = { preset: chosen, mixPreset: chosenMix, enabled: true, mainCurrent: false };
+          displayMixAmountRef.current = currentRef.current.mixAmount;
+          holdNativeMix(visualizer, currentSlotAmount(pairRef.current, currentRef.current.mixAmount));
+        } else {
+          pairRef.current = { preset: chosen, mixPreset: "", enabled: false, mainCurrent: true };
+        }
 
         observer = new ResizeObserver(resize);
         // Observe the canvas itself: Document PiP moves it into another window.
@@ -211,6 +322,58 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
         const frame = () => {
           if (cancelled || !visualizer) return;
           try {
+            const pair = pairRef.current;
+            const desired = currentRef.current;
+            if (pair.enabled) {
+              let transition = transitionRef.current;
+              if (!transition) {
+                const slot = pair.preset !== desired.preset && presets[desired.preset]
+                  ? "main"
+                  : pair.mixPreset !== desired.mixPreset && presets[desired.mixPreset]
+                    ? "mix" : null;
+                if (slot) {
+                  const nextPreset = slot === "main" ? desired.preset : desired.mixPreset;
+                  const durationMs = (slot === "main" ? desired.blendSeconds : desired.mixBlendSeconds) * 1000;
+                  if (durationMs <= 0) {
+                    replaceNativeSlot(visualizer, pair, presets, slot, nextPreset);
+                    if (slot === "main") loadedRef.current = nextPreset;
+                    else mixLoadedRef.current = nextPreset;
+                  } else {
+                    transition = {
+                      slot, nextPreset, startedAt: performance.now(), durationMs,
+                      fromAmount: displayMixAmountRef.current, loaded: false,
+                    };
+                    transitionRef.current = transition;
+                  }
+                }
+              }
+              if (transition) {
+                const latest = transition.slot === "main" ? desired.preset : desired.mixPreset;
+                if (!transition.loaded && presets[latest]) transition.nextPreset = latest;
+                const progress = Math.min(1, (performance.now() - transition.startedAt) / transition.durationMs);
+                const hiddenAmount = transition.slot === "mix" ? 0 : 100;
+                if (progress < 0.5) {
+                  displayMixAmountRef.current = transition.fromAmount +
+                    (hiddenAmount - transition.fromAmount) * progress * 2;
+                } else {
+                  if (!transition.loaded) {
+                    replaceNativeSlot(visualizer, pair, presets, transition.slot, transition.nextPreset);
+                    if (transition.slot === "main") loadedRef.current = transition.nextPreset;
+                    else mixLoadedRef.current = transition.nextPreset;
+                    transition.loaded = true;
+                  }
+                  displayMixAmountRef.current = hiddenAmount +
+                    (desired.mixAmount - hiddenAmount) * (progress - 0.5) * 2;
+                }
+                if (progress >= 1) {
+                  transitionRef.current = null;
+                  displayMixAmountRef.current = desired.mixAmount;
+                }
+              } else {
+                displayMixAmountRef.current = desired.mixAmount;
+              }
+              holdNativeMix(visualizer, currentSlotAmount(pair, displayMixAmountRef.current));
+            }
             visualizer.render();
             raf = requestAnimationFrame(frame);
           } catch (reason) {
@@ -218,7 +381,6 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
           }
         };
         raf = requestAnimationFrame(frame);
-        setEngineEpoch((epoch) => epoch + 1);
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
       }
@@ -233,92 +395,15 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
       fadeRef.current?.cancel();
       fadeRef.current = null;
       visualizerRef.current = null;
-      engineRef.current = null;
       presetsRef.current = null;
       loadedRef.current = "";
+      mixLoadedRef.current = "";
+      pairRef.current = { preset: "", mixPreset: "", enabled: false, mainCurrent: true };
+      transitionRef.current = null;
       // React may replay effects in development on the same canvas. Let the
       // detached canvas release its WebGL context naturally on route exit.
     };
   }, [vizRef]);
-
-  useEffect(() => {
-    const visualizer = mixVisualizerRef.current;
-    const presets = presetsRef.current;
-    const canvas = mixCanvasRef.current;
-    const overlay = mixOverlayRef.current;
-    if (!mixer.enabled || !visualizer || !presets || !canvas || !overlay || !presets[mixer.preset] || mixLoadedRef.current === mixer.preset) return;
-    try {
-      switchPreset(visualizer, canvas, overlay, mixFadeRef, presets[mixer.preset], mixer.blendSeconds);
-      mixLoadedRef.current = mixer.preset;
-      queueMicrotask(() => setError(null));
-    } catch (reason) {
-      queueMicrotask(() => setError(reason instanceof Error ? reason.message : String(reason)));
-    }
-  }, [mixer.enabled, mixer.preset, mixer.blendSeconds]);
-
-  useEffect(() => {
-    if (!mixer.enabled || engineEpoch === 0) return;
-    const canvas = mixCanvasRef.current;
-    const engine = engineRef.current;
-    const presets = presetsRef.current;
-    if (!canvas || !engine || !presets) return;
-    let cancelled = false;
-    let raf = 0;
-    let observer: ResizeObserver | null = null;
-    let visualizer: ButterchurnVisualizer | null = null;
-    const resize = () => {
-      if (visualizer) resizeLayer(canvas, visualizer);
-    };
-
-    try {
-      const dpr = scaledPixelRatio(2, "butterchurn");
-      const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-      canvas.width = width;
-      canvas.height = height;
-      visualizer = engine.createVisualizer(null, canvas, { width, height, pixelRatio: 1 });
-      mixVisualizerRef.current = visualizer;
-      connectButterchurnBus(
-        visualizer,
-        vizRef,
-        () => busLiveRef.current,
-        () => butterchurnAudioProfile(mixLoadedRef.current),
-      );
-      const requested = currentRef.current.mixPreset;
-      const chosen = presets[requested] ? requested : Object.keys(presets)[0];
-      if (chosen !== requested) currentRef.current.onMixPresetFallback(chosen);
-      visualizer.loadPreset(presets[chosen], 0);
-      mixLoadedRef.current = chosen;
-
-      observer = new ResizeObserver(resize);
-      observer.observe(canvas);
-      window.addEventListener("resize", resize);
-      resize();
-      const frame = () => {
-        if (cancelled || !visualizer) return;
-        try {
-          visualizer.render();
-          raf = requestAnimationFrame(frame);
-        } catch (reason) {
-          setError(reason instanceof Error ? reason.message : String(reason));
-        }
-      };
-      raf = requestAnimationFrame(frame);
-    } catch (reason) {
-      queueMicrotask(() => setError(reason instanceof Error ? reason.message : String(reason)));
-    }
-
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-      observer?.disconnect();
-      window.removeEventListener("resize", resize);
-      mixFadeRef.current?.cancel();
-      mixFadeRef.current = null;
-      mixVisualizerRef.current = null;
-      mixLoadedRef.current = "";
-    };
-  }, [mixer.enabled, engineEpoch, vizRef]);
 
   return (
     <>
@@ -327,12 +412,6 @@ export default function ButterchurnCanvas({ preset, blendSeconds, mixer, busLive
           <canvas ref={canvasRef} data-visual-pip-self className="absolute inset-0 h-full w-full bg-black" aria-label="MilkDrop visualization" />
           <canvas ref={overlayRef} data-fx-pass aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
         </div>
-        {mixer.enabled ? (
-          <div className="pointer-events-none absolute inset-0" style={{ opacity: mixer.amount / 100 }}>
-            <canvas ref={mixCanvasRef} data-fx-pass aria-hidden="true" className="absolute inset-0 h-full w-full" />
-            <canvas ref={mixOverlayRef} data-fx-pass aria-hidden="true" className="absolute inset-0 h-full w-full opacity-0" />
-          </div>
-        ) : null}
       </div>
       {error ? <p className="absolute inset-x-4 bottom-4 z-20 bg-screen/90 p-3 font-mono text-xs text-warn">Butterchurn: {error}</p> : null}
     </>

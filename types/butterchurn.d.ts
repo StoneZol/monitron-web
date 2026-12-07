@@ -14,6 +14,23 @@ declare module "butterchurn" {
     audio: AudioProcessor;
     renderer: {
       blending: boolean;
+      blendDuration: number;
+      blendStartTime: number;
+      time: number;
+      fps: number;
+      preset: unknown;
+      prevPreset: unknown;
+      presetEquationRunner: { mdVSRegs: Record<string, number> };
+      prevPresetEquationRunner: { mdVSRegs: Record<string, number> };
+      warpShader: unknown;
+      prevWarpShader: unknown;
+      compShader: unknown;
+      prevCompShader: unknown;
+      customShapes: unknown[];
+      prevCustomShapes: unknown[];
+      customWaveforms: unknown[];
+      prevCustomWaveforms: unknown[];
+      regVars: Record<string, number>;
       aspectx: number;
       aspecty: number;
       invAspectx: number;

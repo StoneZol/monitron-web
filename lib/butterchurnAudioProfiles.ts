@@ -92,3 +92,27 @@ export function butterchurnAudioProfile(presetName: string): Readonly<Butterchur
   resolvedProfiles.set(presetName, profile);
   return profile;
 }
+
+const mixedProfiles = new Map<string, Readonly<ButterchurnAudioProfile>>();
+
+/** One Butterchurn renderer feeds both live presets from the same audio levels. */
+export function butterchurnMixedAudioProfile(
+  mainName: string,
+  mixName: string,
+  mixAmount: number,
+): Readonly<ButterchurnAudioProfile> {
+  if (mixAmount <= 0) return butterchurnAudioProfile(mainName);
+  if (mixAmount >= 1) return butterchurnAudioProfile(mixName);
+  const key = `${mainName}\0${mixName}\0${mixAmount}`;
+  const cached = mixedProfiles.get(key);
+  if (cached) return cached;
+  const main = butterchurnAudioProfile(mainName);
+  const mix = butterchurnAudioProfile(mixName);
+  const profile = { ...main };
+  for (const field of Object.keys(profile) as (keyof ButterchurnAudioProfile)[]) {
+    profile[field] = main[field] * (1 - mixAmount) + mix[field] * mixAmount;
+  }
+  if (mixedProfiles.size >= 256) mixedProfiles.clear();
+  mixedProfiles.set(key, profile);
+  return profile;
+}
