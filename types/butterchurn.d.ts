@@ -13,6 +13,7 @@ declare module "butterchurn" {
   export type ButterchurnVisualizer = {
     audio: AudioProcessor;
     renderer: {
+      blending: boolean;
       aspectx: number;
       aspecty: number;
       invAspectx: number;

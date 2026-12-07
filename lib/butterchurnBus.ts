@@ -28,6 +28,9 @@ export function connectButterchurnBus(
   const waveBass = new Float32Array(count);
   const waveMid = new Float32Array(count);
   const waveHigh = new Float32Array(count);
+  const waveBassR = new Float32Array(count);
+  const waveMidR = new Float32Array(count);
+  const waveHighR = new Float32Array(count);
   const logRange = Math.log(AUDIO_BAND_FMAX / AUDIO_BAND_FMIN);
   const hzPerBin = 44100 / audio.fftSize; // Butterchurn's no-context default
 
@@ -41,6 +44,11 @@ export function connectButterchurnBus(
     waveBass[i] = Math.sin(phase * 3);
     waveMid[i] = Math.sin(phase * 11);
     waveHigh[i] = Math.sin(phase * 29);
+    // Keep the synthetic channels correlated, but not identical. Exact
+    // inversion cancels presets that combine value1 and value2.
+    waveBassR[i] = Math.sin(phase * 3 + 0.35);
+    waveMidR[i] = Math.sin(phase * 11 + 0.55);
+    waveHighR[i] = Math.sin(phase * 29 + 0.8);
   }
 
   audio.freqArray = freq;
@@ -72,8 +80,11 @@ export function connectButterchurnBus(
       const sample = waveBass[i] * bass * profile.waveBassGain +
         waveMid[i] * mid * profile.waveMidGain +
         waveHigh[i] * high * profile.waveHighGain;
-      waveL[i] = Math.round(sample);
-      waveR[i] = Math.round(-sample);
+      const sampleR = waveBassR[i] * bass * profile.waveBassGain +
+        waveMidR[i] * mid * profile.waveMidGain +
+        waveHighR[i] * high * profile.waveHighGain;
+      waveL[i] = Math.max(-127, Math.min(127, Math.round(sample)));
+      waveR[i] = Math.max(-127, Math.min(127, Math.round(sampleR)));
     }
   };
 

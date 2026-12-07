@@ -38,7 +38,47 @@ export const DEFAULT_BUTTERCHURN_AUDIO_PROFILE: Readonly<ButterchurnAudioProfile
 
 /** Use the exact name from butterchurn-presets; unspecified fields use defaults. */
 export const BUTTERCHURN_AUDIO_OVERRIDES: Record<string, Partial<ButterchurnAudioProfile>> = {
-  // "Preset name": { silenceLevel: 0, bassGain: 2 },
+  // Geiss compares bass_att against a moving threshold near 1.3–2.13.
+  "_Geiss - Desert Rose 2": { bassGain: 3.2, bassBeatGain: 1.1, levelSmoothing: 0.3 },
+  "_Geiss - untitled": { bassGain: 2.8, highGain: 2, bassBeatGain: 0.9, levelSmoothing: 0.28 },
+
+  // These presets damp the input before using it to position the scene.
+  "Flexi - area 51": { bassGain: 3, midGain: 2, highGain: 2.5, bassBeatGain: 3 },
+  "Flexi - mindblob [shiny mix]": { bassGain: 3.5, highGain: 3.5, bassBeatGain: 2.5 },
+  "Flexi - mindblob mix": { bassGain: 3.5, highGain: 3.5, bassBeatGain: 2.5 },
+  "Flexi - predator-prey-spirals": { bassGain: 3.5, highGain: 3.5, bassBeatGain: 2.5 },
+  "Flexi - smashing fractals [acid etching mix]": { bassGain: 3.5, highGain: 3.5, bassBeatGain: 2.5 },
+  "flexi - swing out on the spiral": { bassGain: 3, midGain: 2, highGain: 3, bassBeatGain: 2.5 },
+  "Flexi + Martin - cascading decay swing": { bassGain: 3, midGain: 2, highGain: 3, bassBeatGain: 2.5 },
+  "Flexi + stahlregen - jelly showoff parade": { bassGain: 3.5, highGain: 3.5, bassBeatGain: 2.5 },
+  "flexi - mom, why the sky looks different today": {
+    bassGain: 3.5, highGain: 2.5, bassBeatGain: 2.5,
+  },
+
+  // Their beat gates use a sum or maximum of the MilkDrop audio channels.
+  "cope + martin - mother-of-pearl": { bassGain: 2.5, midGain: 1.8, highGain: 2 },
+  "flexi - bouncing balls [double mindblob neon mix]": {
+    bassGain: 2.8, midGain: 2, highGain: 1.8, bassBeatGain: 2.5,
+  },
+  "Geiss + Flexi + Martin - disconnected": {
+    bassGain: 2.5, midGain: 1.8, highGain: 2, bassBeatGain: 1.1,
+  },
+  "martin - ghost city": { bassGain: 3.2, midGain: 1.8, highGain: 2, bassBeatGain: 1.5 },
+  "Martin - liquid arrows": { bassGain: 3.4, midGain: 1.8, highGain: 2, bassBeatGain: 1.7 },
+  "shifter - dark tides bdrv mix 2": { bassGain: 3, midGain: 2, highGain: 2.5 },
+  "yin - 191 - Temporal singularities": {
+    silenceLevel: 0.6, bassGain: 3.2, midGain: 2, highGain: 2,
+    bassBeatGain: 1.2, levelSmoothing: 0.3,
+  },
+
+  // These equations accumulate audio every frame; a baseline of 1 moves them
+  // even when the bus is silent. Neither divides by the audio channels.
+  "high-altitude basket unraveling - singh grooves nitrogen argon nz+": {
+    silenceLevel: 0, bassGain: 1.8, midGain: 1.4, highGain: 1.4,
+  },
+  "suksma - uninitialized variabowl (hydroponic chronic)": {
+    silenceLevel: 0, bassGain: 2, midGain: 1.7, highGain: 1.7,
+  },
 };
 
 const resolvedProfiles = new Map<string, Readonly<ButterchurnAudioProfile>>();

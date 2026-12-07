@@ -128,6 +128,9 @@ function findScreenCanvas(): HTMLCanvasElement | null {
  * Fx overlays mount inside this same shell so Document PiP takes them too.
  */
 export function findMoveRoot(canvas: HTMLCanvasElement): HTMLElement {
+  // Butterchurn's transition snapshot is a sibling of its WebGL canvas.
+  // Move their shared shell so an interrupted blend also fades inside PiP.
+  if (canvas.parentElement?.hasAttribute("data-visual-pip-root")) return canvas.parentElement;
   // Standalone WebGL canvases have no R3F measure shell. Moving the canvas
   // itself also lets the PiP window size it without the opener's stylesheets.
   if (canvas.hasAttribute("data-visual-pip-self")) return canvas;
