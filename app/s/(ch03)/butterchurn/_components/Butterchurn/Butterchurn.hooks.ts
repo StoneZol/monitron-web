@@ -18,9 +18,11 @@ function sanitize(raw: ButterchurnPrefs): ButterchurnPrefs {
     preset: typeof raw.preset === "string" && raw.preset ? raw.preset : DEFAULT_PREFS.preset,
     audioSource: raw.audioSource === "mic" || raw.audioSource === "plugin" ? raw.audioSource : "off",
     autoAdvance: raw.autoAdvance === true,
+    onlyFavorites: raw.onlyFavorites === true,
     intervalSeconds: Number.isFinite(raw.intervalSeconds) ? Math.min(180, Math.max(15, raw.intervalSeconds)) : DEFAULT_PREFS.intervalSeconds,
     blendSeconds: Number.isFinite(raw.blendSeconds) ? Math.min(8, Math.max(0, raw.blendSeconds)) : DEFAULT_PREFS.blendSeconds,
     excluded: Array.isArray(raw.excluded) ? raw.excluded.filter((name): name is string => typeof name === "string") : [],
+    favorites: Array.isArray(raw.favorites) ? [...new Set(raw.favorites.filter((name): name is string => typeof name === "string"))] : [],
   };
 }
 
@@ -58,18 +60,24 @@ export default function useButterchurnHook() {
   useEffect(() => registerScreenLivePrefs(SCREEN_ID, () => ({ ...readPrefs() })), []);
 
   const patch = (change: Partial<ButterchurnPrefs>) => writePrefs({ ...readPrefs(), ...change });
-  const available = names.filter((name) => !prefs.excluded.includes(name));
+  const available = names.filter((name) =>
+    !prefs.excluded.includes(name) &&
+    (!prefs.onlyFavorites || prefs.favorites.includes(name)),
+  );
   useEffect(() => {
-    if (!prefs.autoAdvance || available.length < 2) return;
+    if (!prefs.autoAdvance || available.length === 0) return;
     const timer = window.setInterval(() => {
       const current = readPrefs();
-      const choices = names.filter((name) => !current.excluded.includes(name));
-      if (choices.length < 2) return;
+      const choices = names.filter((name) =>
+        !current.excluded.includes(name) &&
+        (!current.onlyFavorites || current.favorites.includes(name)),
+      );
+      if (!choices.length || (choices.length === 1 && choices[0] === current.preset)) return;
       const index = choices.indexOf(current.preset);
       writePrefs({ ...current, preset: choices[(index + 1 + choices.length) % choices.length] });
     }, prefs.intervalSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [prefs.autoAdvance, prefs.intervalSeconds, names, available.length]);
+  }, [prefs.autoAdvance, prefs.onlyFavorites, prefs.intervalSeconds, names, available.length]);
 
   return {
     prefs,
@@ -78,6 +86,7 @@ export default function useButterchurnHook() {
     visualizer,
     setPreset: (preset: string) => patch({ preset }),
     setAutoAdvance: (autoAdvance: boolean) => patch({ autoAdvance }),
+    setOnlyFavorites: (onlyFavorites: boolean) => patch({ onlyFavorites }),
     setIntervalSeconds: (intervalSeconds: number) => patch({ intervalSeconds }),
     setBlendSeconds: (blendSeconds: number) => patch({ blendSeconds }),
     toggleExcluded: () => {
@@ -86,6 +95,12 @@ export default function useButterchurnHook() {
         : [...prefs.excluded, prefs.preset];
       // The active scene remains visible; next/auto skips it from then on.
       patch({ excluded });
+    },
+    toggleFavorite: () => {
+      const favorites = prefs.favorites.includes(prefs.preset)
+        ? prefs.favorites.filter((name) => name !== prefs.preset)
+        : [...prefs.favorites, prefs.preset];
+      patch({ favorites });
     },
     fullscreen: () => void toggleFullscreen(),
     reset: () => {

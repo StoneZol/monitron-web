@@ -20,6 +20,8 @@ export type SelectOption<T extends string = string> = {
   skipStep?: boolean;
   /** Optional status light shown beside the selected value and list item. */
   indicator?: { tone: "signal" | "danger"; label: string };
+  /** Star beside this option; independent of its rotation status. */
+  favorite?: boolean;
 };
 
 type SelectProps<T extends string = string> = {
@@ -189,6 +191,12 @@ export function Select<T extends string>({
                   <span className="sr-only">{selected.indicator.label}: </span>
                 </>
               ) : null}
+              {selected?.favorite ? (
+                <>
+                  <span aria-hidden className="shrink-0 text-cyan">★</span>
+                  <span className="sr-only">Favorite: </span>
+                </>
+              ) : null}
               <span className="truncate">{selected?.label ?? value}</span>
             </span>
             <span className="shrink-0 text-magenta" aria-hidden>
@@ -252,6 +260,12 @@ export function Select<T extends string>({
                                 )}
                               />
                               <span className="sr-only">{opt.indicator.label}: </span>
+                            </>
+                          ) : null}
+                          {opt.favorite ? (
+                            <>
+                              <span aria-hidden className="shrink-0 text-cyan">★</span>
+                              <span className="sr-only">Favorite: </span>
                             </>
                           ) : null}
                           <span className="min-w-0 truncate" title={opt.label}>{opt.label}</span>

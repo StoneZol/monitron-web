@@ -10,6 +10,13 @@ export default function ButterchurnScreen() {
   const controls = useButterchurnHook();
   const { prefs, names } = controls;
   const skipped = prefs.excluded.includes(prefs.preset);
+  const favorite = prefs.favorites.includes(prefs.preset);
+  const includedCount = names.filter((name) => !prefs.excluded.includes(name)).length;
+  const favoriteCount = names.filter((name) => prefs.favorites.includes(name)).length;
+  const autoCount = names.filter((name) =>
+    !prefs.excluded.includes(name) &&
+    (!prefs.onlyFavorites || prefs.favorites.includes(name)),
+  ).length;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-black select-none">
@@ -31,25 +38,38 @@ export default function ButterchurnScreen() {
                 value: name,
                 label: name,
                 skipStep: prefs.excluded.includes(name),
+                favorite: prefs.favorites.includes(name),
                 indicator: prefs.excluded.includes(name)
                   ? { tone: "danger" as const, label: "Skipped in rotation" }
-                  : { tone: "signal" as const, label: "In rotation" },
+                  : { tone: "signal" as const, label: "Not skipped" },
               })) : [{ value: prefs.preset, label: "loading presets…" }]}
               onChange={controls.setPreset}
               className="w-full max-w-full sm:max-w-none"
             />
-            <div className="flex w-full basis-full flex-wrap items-center gap-2">
-              <PanelButton onClick={controls.toggleExcluded} disabled={!names.length} aria-pressed={skipped}>
-                {skipped ? "include scene" : "skip scene"}
-              </PanelButton>
+            <div className="flex w-full basis-full flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
                 {names.length ? (
                   <>
-                    <span aria-hidden className="text-signal">●</span> {names.filter((name) => !prefs.excluded.includes(name)).length} in rotation
-                    <span aria-hidden className="ml-2 text-danger">●</span> {names.filter((name) => prefs.excluded.includes(name)).length} skipped
+                    <span aria-hidden className="text-signal">●</span> {includedCount} included
+                    <span aria-hidden className="ml-2 text-danger">●</span> {names.length - includedCount} skipped
+                    <span aria-hidden className="ml-2 text-cyan">★</span> {favoriteCount} favorites
                   </>
                 ) : "loading engine…"}
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <PanelButton
+                  onClick={controls.toggleFavorite}
+                  disabled={!names.length}
+                  aria-pressed={favorite}
+                  aria-label={favorite ? "Remove scene from favorites" : "Add scene to favorites"}
+                  className="border-cyan text-cyan"
+                >
+                  {favorite ? "★ favorite" : "☆ favorite"}
+                </PanelButton>
+                <PanelButton onClick={controls.toggleExcluded} disabled={!names.length} aria-pressed={skipped}>
+                  {skipped ? "include scene" : "skip scene"}
+                </PanelButton>
+              </div>
             </div>
           </ControlSection>
 
@@ -59,10 +79,24 @@ export default function ButterchurnScreen() {
                 <div className="flex min-w-0 flex-col items-center justify-center gap-3 border border-line/30 p-2">
                   <Toggle label="Auto advance" checked={prefs.autoAdvance} onChange={controls.setAutoAdvance} className="w-42 max-w-full" />
                   {prefs.autoAdvance ? (
-                    <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} className="max-w-none!" />
+                    <>
+                      <Toggle
+                        label="Only favorites"
+                        checked={prefs.onlyFavorites}
+                        onChange={controls.setOnlyFavorites}
+                        info="Auto advance through starred scenes only. Skipped scenes stay excluded."
+                        className="w-42 max-w-full"
+                      />
+                      {prefs.onlyFavorites ? (
+                        <p className="w-full text-center text-[9px] uppercase tracking-[0.12em] text-muted">
+                          {autoCount ? `${autoCount} starred scenes in rotation` : "Star a scene to start rotation"}
+                        </p>
+                      ) : null}
+                      <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} className="max-w-none!" />
+                    </>
                   ) : null}
                 </div>
-                <div className="min-w-0 border border-line/30 p-2 *:max-w-none!">
+                <div className="flex min-w-0 items-center border border-line/30 p-2 *:max-w-none!">
                   <Slider label="Blend" value={prefs.blendSeconds} min={0} max={8} step={0.5} onChange={controls.setBlendSeconds} format={(v) => `${v.toFixed(1)}s`} />
                 </div>
               </div>
