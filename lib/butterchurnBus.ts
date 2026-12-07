@@ -13,8 +13,11 @@ import type { ButterchurnVisualizer } from "butterchurn";
 export function connectButterchurnBus(
   visualizer: ButterchurnVisualizer,
   vizRef: { current: VizBands },
+  isLive: () => boolean,
 ): void {
   const audio = visualizer.audio;
+  const levels = visualizer.renderer.audioLevels;
+  let hasAudio = false;
   const count = audio.numSamps;
   const freq = new Float32Array(count);
   const waveL = new Int8Array(count);
@@ -45,7 +48,8 @@ export function connectButterchurnBus(
   audio.timeArrayR = waveR;
   audio.sampleAudio = () => {
     const viz = vizRef.current;
-    if (!viz.enabled) {
+    hasAudio = viz.enabled && isLive() && (viz.peak > 0.005 || viz.rms > 0.005);
+    if (!hasAudio) {
       freq.fill(0);
       waveL.fill(0);
       waveR.fill(0);
@@ -64,6 +68,28 @@ export function connectButterchurnBus(
       const sample = waveBass[i] * bass + waveMid[i] * mid + waveHigh[i] * high;
       waveL[i] = Math.round(sample);
       waveR[i] = Math.round(-sample);
+    }
+  };
+
+  // MilkDrop presets are authored around 1 as the neutral level. Zero can
+  // make preset equations divide by zero and permanently poison feedback.
+  // Monitron has already derived the musical channels, so use them directly
+  // instead of making Butterchurn reanalyse our expanded 32-band spectrum.
+  levels.updateAudioLevels = () => {
+    if (!hasAudio) {
+      levels.val.fill(1);
+      levels.att.fill(1);
+      return;
+    }
+    const viz = vizRef.current;
+    const beat = Math.max(0, Math.min(1, viz.beat));
+    const channels = [viz.bass, viz.mid, viz.high];
+    const gains = [1.6, 1.25, 1.2];
+    for (let i = 0; i < 3; i++) {
+      const channel = Math.max(0, Math.min(1, channels[i] || 0));
+      const target = 1 + channel * gains[i] + beat * (i === 0 ? 0.4 : 0.2);
+      levels.val[i] = target;
+      levels.att[i] += (target - levels.att[i]) * 0.16;
     }
   };
 }

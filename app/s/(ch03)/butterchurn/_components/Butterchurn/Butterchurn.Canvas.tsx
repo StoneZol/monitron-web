@@ -5,26 +5,33 @@ import type { VizBands } from "@/lib/audioBus";
 import { connectButterchurnBus } from "@/lib/butterchurnBus";
 import { scaledPixelRatio } from "@/lib/renderScale";
 import type { ButterchurnVisualizer } from "butterchurn";
+import { DISABLED_PRESETS } from "./Butterchurn.presets";
 
 type Props = {
   preset: string;
   blendSeconds: number;
+  busLive: boolean;
   vizRef: { current: VizBands };
   onNames: (names: string[]) => void;
   onPresetFallback: (name: string) => void;
 };
 
-export default function ButterchurnCanvas({ preset, blendSeconds, vizRef, onNames, onPresetFallback }: Props) {
+export default function ButterchurnCanvas({ preset, blendSeconds, busLive, vizRef, onNames, onPresetFallback }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const visualizerRef = useRef<ButterchurnVisualizer | null>(null);
   const presetsRef = useRef<Record<string, unknown> | null>(null);
   const loadedRef = useRef("");
+  const busLiveRef = useRef(busLive);
   const currentRef = useRef({ preset, blendSeconds, onNames, onPresetFallback });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     currentRef.current = { preset, blendSeconds, onNames, onPresetFallback };
   }, [preset, blendSeconds, onNames, onPresetFallback]);
+
+  useEffect(() => {
+    busLiveRef.current = busLive;
+  }, [busLive]);
 
   useEffect(() => {
     const visualizer = visualizerRef.current;
@@ -62,9 +69,12 @@ export default function ButterchurnCanvas({ preset, blendSeconds, vizRef, onName
         ]);
         if (cancelled) return;
         const engine = engineModule.default;
-        const presets = presetModule.default.getPresets();
-        const names = Object.keys(presets).sort((a, b) => a.localeCompare(b));
+        const allPresets = presetModule.default.getPresets();
+        const names = Object.keys(allPresets)
+          .filter((name) => !DISABLED_PRESETS.has(name))
+          .sort((a, b) => a.localeCompare(b));
         if (!names.length) throw new Error("No MilkDrop presets were loaded");
+        const presets = Object.fromEntries(names.map((name) => [name, allPresets[name]]));
         presetsRef.current = presets;
         currentRef.current.onNames(names);
 
@@ -75,7 +85,7 @@ export default function ButterchurnCanvas({ preset, blendSeconds, vizRef, onName
         canvas.height = height;
         visualizer = engine.createVisualizer(null, canvas, { width, height });
         visualizerRef.current = visualizer;
-        connectButterchurnBus(visualizer, vizRef);
+        connectButterchurnBus(visualizer, vizRef, () => busLiveRef.current);
         const chosen = presets[currentRef.current.preset] ? currentRef.current.preset : names[0];
         if (chosen !== currentRef.current.preset) currentRef.current.onPresetFallback(chosen);
         visualizer.loadPreset(presets[chosen], 0);

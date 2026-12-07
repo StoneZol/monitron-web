@@ -16,6 +16,7 @@ export default function ButterchurnScreen() {
       <ButterchurnCanvas
         preset={prefs.preset}
         blendSeconds={prefs.blendSeconds}
+        busLive={controls.visualizer.busLive}
         vizRef={controls.visualizer.vizRef}
         onNames={controls.setNames}
         onPresetFallback={controls.setPreset}

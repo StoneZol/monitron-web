@@ -12,6 +12,13 @@ declare module "butterchurn" {
 
   export type ButterchurnVisualizer = {
     audio: AudioProcessor;
+    renderer: {
+      audioLevels: {
+        val: Float32Array;
+        att: Float32Array;
+        updateAudioLevels: (fps: number, frame: number) => void;
+      };
+    };
     loadPreset: (preset: unknown, blendTime: number) => void;
     setRendererSize: (width: number, height: number) => void;
     render: () => void;

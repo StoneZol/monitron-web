@@ -252,11 +252,17 @@ export function useAudioReactive({
     } else if (resolved === "plugin") {
       void micRef.current.stop();
       sendPluginToggle(true);
-      vizRef.current = { ...vizRef.current, enabled: true };
+      if (prev !== "plugin") {
+        vizRef.current = emptyVizBands(true);
+        clearBusUi();
+      }
       setMicNeedsGesture(false);
     } else {
       sendPluginToggle(false);
-      vizRef.current = { ...vizRef.current, enabled: true };
+      if (prev !== "mic") {
+        vizRef.current = emptyVizBands(true);
+        clearBusUi();
+      }
       if (prev !== "mic" || !micRef.current.active) {
         void micRef.current
           .start({

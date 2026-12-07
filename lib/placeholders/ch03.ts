@@ -23,5 +23,5 @@ export const placeholdersCh03: PlaceholderMeta[] = [
 ];
 
 export const blurbsCh03: Record<string, string> = {
-  butterchurn: "MilkDrop presets for idle monitors — 100 scenes, live audio, and optional automatic transitions.",
+  butterchurn: "Curated MilkDrop presets for idle monitors — live audio and optional automatic transitions.",
 };
