@@ -4,7 +4,7 @@ Generative placeholders for idle monitors — techno abstractions you leave runn
 
 **Stack:** Next.js (App Router) · React 19 · Tailwind CSS 4
 
-Optional Chrome extension (planned) can feed live tab-audio bands into any screen for reactive visuals.
+The optional Chrome extension feeds live tab-audio bands into reactive screens.
 
 ---
 
@@ -59,6 +59,12 @@ Open [http://localhost:3000](http://localhost:3000).
 **Not** `localStorage`. High-rate audio goes through `postMessage` → refs. Bus panel UI is throttled (~12fps); the screen reads `vizRef` every frame and derives EQ / onset itself.
 
 Without the extension the site still works — visualizer UI stays dormant, screens run on their own ControlPanel knobs.
+
+### Butterchurn (channel 25)
+
+`/s/butterchurn` runs the [Butterchurn](https://github.com/jberg/butterchurn) MilkDrop 2 renderer with its base preset pack. The scene picker, next/previous buttons, skip list, auto advance, and blend duration live in the regular ControlPanel. The shared visualizer source control selects off, mic, or plugin.
+
+Butterchurn normally samples a Web Audio node and computes its own FFT. [`lib/butterchurnBus.ts`](lib/butterchurnBus.ts) instead feeds it Monitron's existing 32-band spectrum. Presets receive real spectral levels; waveform shapes use a synthetic wave because the Monitron bus carries no PCM. No second AudioContext or FFT runs on the page for this screen. The engine and preset packages are MIT licensed; the catalog credits their authors.
 
 ---
 

@@ -1,0 +1,34 @@
+declare module "butterchurn" {
+  type AudioProcessor = {
+    numSamps: number;
+    fftSize: number;
+    freqArray: Float32Array;
+    freqArrayL: Float32Array;
+    freqArrayR: Float32Array;
+    timeArrayL: Int8Array;
+    timeArrayR: Int8Array;
+    sampleAudio: () => void;
+  };
+
+  export type ButterchurnVisualizer = {
+    audio: AudioProcessor;
+    loadPreset: (preset: unknown, blendTime: number) => void;
+    setRendererSize: (width: number, height: number) => void;
+    render: () => void;
+    loseGLContext: () => void;
+  };
+
+  const butterchurn: {
+    createVisualizer: (
+      audioContext: AudioContext | null,
+      canvas: HTMLCanvasElement,
+      options: { width: number; height: number },
+    ) => ButterchurnVisualizer;
+  };
+  export default butterchurn;
+}
+
+declare module "butterchurn-presets" {
+  const presets: { getPresets: () => Record<string, unknown> };
+  export default presets;
+}
