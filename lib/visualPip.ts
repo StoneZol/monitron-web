@@ -128,6 +128,13 @@ function findScreenCanvas(): HTMLCanvasElement | null {
  * Fx overlays mount inside this same shell so Document PiP takes them too.
  */
 export function findMoveRoot(canvas: HTMLCanvasElement): HTMLElement {
+  // Butterchurn keeps its canvas and transition snapshot together here.
+  // Move both so interrupted transitions remain visible inside PiP.
+  const pipRoot = canvas.closest<HTMLElement>("[data-visual-pip-root]");
+  if (pipRoot) return pipRoot;
+  // Standalone WebGL canvases have no R3F measure shell. Moving the canvas
+  // itself also lets the PiP window size it without the opener's stylesheets.
+  if (canvas.hasAttribute("data-visual-pip-self")) return canvas;
   const measure = canvas.parentElement;
   const outer = measure?.parentElement;
   if (outer instanceof HTMLElement) return outer;
@@ -136,7 +143,7 @@ export function findMoveRoot(canvas: HTMLCanvasElement): HTMLElement {
 }
 
 function stylePipBody(doc: Document) {
-  doc.documentElement.style.cssText = "width:100%;height:100%;margin:0;";
+  doc.documentElement.style.cssText = "width:100%;height:100%;margin:0;background:#000;";
   doc.body.style.cssText =
     "margin:0;width:100%;height:100%;background:#000;overflow:hidden;position:relative;";
 }
@@ -176,6 +183,8 @@ function restoreMovedRoot() {
   // Restore React/R3F inline styles (never leave a content-sized shell)
   if (savedRootStyle != null) {
     root.setAttribute("style", savedRootStyle);
+  } else if (root.hasAttribute("data-visual-pip-self")) {
+    root.removeAttribute("style");
   } else {
     root.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#000;";

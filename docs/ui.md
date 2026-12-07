@@ -258,6 +258,7 @@ Custom combobox in panel rhythm (label row + control).
 | `options`   | `{ value: T; label: string }[]` | —    |                      |
 | `onChange`  | `(value: T) => void`         | —       |                      |
 | `disabled`  | `boolean?`                   | `false` |                      |
+| `searchable` | `boolean?`                  | `false` | Shows a filter field above the options |
 | `info`      | `string?`                    | —       | Optional "?" tip     |
 | `className` | `string?`                    | —       |                      |
 
@@ -271,6 +272,12 @@ Custom combobox in panel rhythm (label row + control).
   ]}
   onChange={setChannel}
 />
+```
+
+For long lists, pass `searchable` (used by Butterchurn's scene selectors). The field focuses when the menu opens and filters option labels without regard to case. Enter selects the first enabled match; Escape closes the menu. The query clears when reopened. Filtering does not change how the ‹ / › buttons step through the full option list.
+
+```tsx
+<Select label="Preset" value={preset} options={presets} onChange={setPreset} searchable />
 ```
 
 ---

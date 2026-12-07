@@ -4,7 +4,7 @@ Generative placeholders for idle monitors — techno abstractions you leave runn
 
 **Stack:** Next.js (App Router) · React 19 · Tailwind CSS 4
 
-Optional Chrome extension (planned) can feed live tab-audio bands into any screen for reactive visuals.
+The optional Chrome extension feeds live tab-audio bands into reactive screens.
 
 ---
 
@@ -59,6 +59,14 @@ Open [http://localhost:3000](http://localhost:3000).
 **Not** `localStorage`. High-rate audio goes through `postMessage` → refs. Bus panel UI is throttled (~12fps); the screen reads `vizRef` every frame and derives EQ / onset itself.
 
 Without the extension the site still works — visualizer UI stays dormant, screens run on their own ControlPanel knobs.
+
+### Butterchurn (channel 25)
+
+`/s/butterchurn` runs the [Butterchurn](https://github.com/jberg/butterchurn) MilkDrop 2 renderer with its full base preset pack. The scene picker has built-in previous/next buttons and marks scenes included or skipped in rotation; favorite scenes have a star. Auto advance can use all included scenes or only favorites, in sequence or random order without immediate repeats. Skipped scenes stay out of either rotation. The shared visualizer source control selects off, mic, or plugin.
+
+Butterchurn normally samples a Web Audio node and computes its own FFT. [`lib/butterchurnBus.ts`](lib/butterchurnBus.ts) instead feeds it Monitron's existing 32-band spectrum. Presets receive real spectral levels; waveform shapes use a synthetic wave because the Monitron bus carries no PCM. No second AudioContext or FFT runs on the page for this screen. The engine and preset packages are MIT licensed; the catalog credits their authors.
+
+Tune the common audio mapping in [`lib/butterchurnAudioProfiles.ts`](lib/butterchurnAudioProfiles.ts). Add a preset's exact name to `BUTTERCHURN_AUDIO_OVERRIDES` to override only its exceptional coefficients; all other fields inherit the defaults. `silenceLevel` is 1 by default because some MilkDrop equations break at 0.
 
 ---
 

@@ -41,6 +41,8 @@ export type PlaceholderMeta = {
   href: string;
   /** static preview image (screenshot) */
   previewSrc?: string;
+  /** Optional shared Open Graph image until a dedicated capture exists. */
+  ogSrc?: string;
   /** Clickable stamps — order preserved; sourced/ai prepended/appended by resolve */
   tags?: PlaceholderTag[];
   /** Subjective load badge under CH-## */

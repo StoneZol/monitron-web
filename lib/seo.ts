@@ -87,7 +87,7 @@ export function screenMetadata(screenId: string): Metadata {
     screenBlurbs[screenId] ??
     `${title} — generative fullscreen saver on Monitron.`;
   const path = placeholder?.href ?? `/s/${screenId}`;
-  const ogPath = `/og/${screenId}.png`;
+  const ogPath = placeholder?.ogSrc ?? `/og/${screenId}.png`;
   const images = ogImages(ogPath, `${title} — ${SITE_NAME}`);
   const url = absoluteOg(path);
 

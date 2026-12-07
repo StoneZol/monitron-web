@@ -6,6 +6,7 @@
 
 import { blurbsCh01, placeholdersCh01 } from "./ch01";
 import { blurbsCh02, placeholdersCh02 } from "./ch02";
+import { blurbsCh03, placeholdersCh03 } from "./ch03";
 
 export type {
   PlaceholderAi,
@@ -35,6 +36,7 @@ export {
 export const placeholderChapters = [
   placeholdersCh01,
   placeholdersCh02,
+  placeholdersCh03,
 ] as const;
 
 /** Flat catalog — search / sitemap / SEO across every screen. */
@@ -44,4 +46,5 @@ export const placeholders = placeholderChapters.flat();
 export const screenBlurbs: Record<string, string> = {
   ...blurbsCh01,
   ...blurbsCh02,
+  ...blurbsCh03,
 };
