@@ -19,6 +19,7 @@ function sanitize(raw: ButterchurnPrefs): ButterchurnPrefs {
     audioSource: raw.audioSource === "mic" || raw.audioSource === "plugin" ? raw.audioSource : "off",
     autoAdvance: raw.autoAdvance === true,
     onlyFavorites: raw.onlyFavorites === true,
+    randomOrder: raw.randomOrder === true,
     intervalSeconds: Number.isFinite(raw.intervalSeconds) ? Math.min(180, Math.max(15, raw.intervalSeconds)) : DEFAULT_PREFS.intervalSeconds,
     blendSeconds: Number.isFinite(raw.blendSeconds) ? Math.min(8, Math.max(0, raw.blendSeconds)) : DEFAULT_PREFS.blendSeconds,
     excluded: Array.isArray(raw.excluded) ? raw.excluded.filter((name): name is string => typeof name === "string") : [],
@@ -73,11 +74,18 @@ export default function useButterchurnHook() {
         (!current.onlyFavorites || current.favorites.includes(name)),
       );
       if (!choices.length || (choices.length === 1 && choices[0] === current.preset)) return;
-      const index = choices.indexOf(current.preset);
-      writePrefs({ ...current, preset: choices[(index + 1 + choices.length) % choices.length] });
+      let next: string;
+      if (current.randomOrder) {
+        const candidates = choices.filter((name) => name !== current.preset);
+        next = candidates[Math.floor(Math.random() * candidates.length)];
+      } else {
+        const index = choices.indexOf(current.preset);
+        next = choices[(index + 1 + choices.length) % choices.length];
+      }
+      writePrefs({ ...current, preset: next });
     }, prefs.intervalSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [prefs.autoAdvance, prefs.onlyFavorites, prefs.intervalSeconds, names, available.length]);
+  }, [prefs.autoAdvance, prefs.onlyFavorites, prefs.randomOrder, prefs.intervalSeconds, names, available.length]);
 
   return {
     prefs,
@@ -87,6 +95,7 @@ export default function useButterchurnHook() {
     setPreset: (preset: string) => patch({ preset }),
     setAutoAdvance: (autoAdvance: boolean) => patch({ autoAdvance }),
     setOnlyFavorites: (onlyFavorites: boolean) => patch({ onlyFavorites }),
+    setRandomOrder: (randomOrder: boolean) => patch({ randomOrder }),
     setIntervalSeconds: (intervalSeconds: number) => patch({ intervalSeconds }),
     setBlendSeconds: (blendSeconds: number) => patch({ blendSeconds }),
     toggleExcluded: () => {

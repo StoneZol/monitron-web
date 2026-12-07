@@ -13,10 +13,6 @@ export default function ButterchurnScreen() {
   const favorite = prefs.favorites.includes(prefs.preset);
   const includedCount = names.filter((name) => !prefs.excluded.includes(name)).length;
   const favoriteCount = names.filter((name) => prefs.favorites.includes(name)).length;
-  const autoCount = names.filter((name) =>
-    !prefs.excluded.includes(name) &&
-    (!prefs.onlyFavorites || prefs.favorites.includes(name)),
-  ).length;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-black select-none">
@@ -62,11 +58,16 @@ export default function ButterchurnScreen() {
                   disabled={!names.length}
                   aria-pressed={favorite}
                   aria-label={favorite ? "Remove scene from favorites" : "Add scene to favorites"}
-                  className="border-cyan text-cyan"
+                  className={favorite ? "border-cyan text-cyan hover:border-cyan hover:text-cyan" : undefined}
                 >
                   {favorite ? "★ favorite" : "☆ favorite"}
                 </PanelButton>
-                <PanelButton onClick={controls.toggleExcluded} disabled={!names.length} aria-pressed={skipped}>
+                <PanelButton
+                  onClick={controls.toggleExcluded}
+                  disabled={!names.length}
+                  aria-pressed={skipped}
+                  className={skipped ? "border-danger text-danger hover:border-danger hover:text-danger" : undefined}
+                >
                   {skipped ? "include scene" : "skip scene"}
                 </PanelButton>
               </div>
@@ -87,11 +88,13 @@ export default function ButterchurnScreen() {
                         info="Auto advance through starred scenes only. Skipped scenes stay excluded."
                         className="w-42 max-w-full"
                       />
-                      {prefs.onlyFavorites ? (
-                        <p className="w-full text-center text-[9px] uppercase tracking-[0.12em] text-muted">
-                          {autoCount ? `${autoCount} starred scenes in rotation` : "Star a scene to start rotation"}
-                        </p>
-                      ) : null}
+                      <Toggle
+                        label="Random order"
+                        checked={prefs.randomOrder}
+                        onChange={controls.setRandomOrder}
+                        info="Pick a random next scene without repeating the current one. Skip and favorites filters still apply."
+                        className="w-42 max-w-full"
+                      />
                       <Slider label="Every" value={prefs.intervalSeconds} min={15} max={180} step={5} onChange={controls.setIntervalSeconds} format={(v) => `${v}s`} className="max-w-none!" />
                     </>
                   ) : null}

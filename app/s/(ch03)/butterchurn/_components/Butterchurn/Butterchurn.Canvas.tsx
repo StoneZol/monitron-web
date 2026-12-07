@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { VizBands } from "@/lib/audioBus";
+import { butterchurnAudioProfile } from "@/lib/butterchurnAudioProfiles";
 import { connectButterchurnBus } from "@/lib/butterchurnBus";
 import { scaledPixelRatio } from "@/lib/renderScale";
 import type { ButterchurnVisualizer } from "butterchurn";
-import { DISABLED_PRESETS } from "./Butterchurn.presets";
 
 type Props = {
   preset: string;
@@ -57,8 +57,18 @@ export default function ButterchurnCanvas({ preset, blendSeconds, busLive, vizRe
     const resize = () => {
       if (!canvas || !visualizer) return;
       const { width, height } = canvas.getBoundingClientRect();
+      if (width < 1 || height < 1) return;
       const dpr = scaledPixelRatio(2, "butterchurn");
-      visualizer.setRendererSize(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)));
+      const bufferWidth = Math.max(1, Math.round(width * dpr));
+      const bufferHeight = Math.max(1, Math.round(height * dpr));
+      if (canvas.width === bufferWidth && canvas.height === bufferHeight) return;
+      canvas.width = bufferWidth;
+      canvas.height = bufferHeight;
+      visualizer.setRendererSize(bufferWidth, bufferHeight, { pixelRatio: 1 });
+      // Butterchurn 2.6.7 updates aspectx/y here but leaves these inverse
+      // values at their constructor size. Preset equations read the inverses.
+      visualizer.renderer.invAspectx = 1 / visualizer.renderer.aspectx;
+      visualizer.renderer.invAspecty = 1 / visualizer.renderer.aspecty;
     };
 
     const start = async () => {
@@ -69,12 +79,9 @@ export default function ButterchurnCanvas({ preset, blendSeconds, busLive, vizRe
         ]);
         if (cancelled) return;
         const engine = engineModule.default;
-        const allPresets = presetModule.default.getPresets();
-        const names = Object.keys(allPresets)
-          .filter((name) => !DISABLED_PRESETS.has(name))
-          .sort((a, b) => a.localeCompare(b));
+        const presets = presetModule.default.getPresets();
+        const names = Object.keys(presets).sort((a, b) => a.localeCompare(b));
         if (!names.length) throw new Error("No MilkDrop presets were loaded");
-        const presets = Object.fromEntries(names.map((name) => [name, allPresets[name]]));
         presetsRef.current = presets;
         currentRef.current.onNames(names);
 
@@ -83,16 +90,22 @@ export default function ButterchurnCanvas({ preset, blendSeconds, busLive, vizRe
         const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
         canvas.width = width;
         canvas.height = height;
-        visualizer = engine.createVisualizer(null, canvas, { width, height });
+        visualizer = engine.createVisualizer(null, canvas, { width, height, pixelRatio: 1 });
         visualizerRef.current = visualizer;
-        connectButterchurnBus(visualizer, vizRef, () => busLiveRef.current);
+        connectButterchurnBus(
+          visualizer,
+          vizRef,
+          () => busLiveRef.current,
+          () => butterchurnAudioProfile(loadedRef.current),
+        );
         const chosen = presets[currentRef.current.preset] ? currentRef.current.preset : names[0];
         if (chosen !== currentRef.current.preset) currentRef.current.onPresetFallback(chosen);
         visualizer.loadPreset(presets[chosen], 0);
         loadedRef.current = chosen;
 
         observer = new ResizeObserver(resize);
-        if (canvas.parentElement) observer.observe(canvas.parentElement);
+        // Observe the canvas itself: Document PiP moves it into another window.
+        observer.observe(canvas);
         window.addEventListener("resize", resize);
         resize();
 
@@ -127,7 +140,7 @@ export default function ButterchurnCanvas({ preset, blendSeconds, busLive, vizRe
 
   return (
     <>
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="MilkDrop visualization" />
+      <canvas ref={canvasRef} data-visual-pip-self className="absolute inset-0 h-full w-full bg-black" aria-label="MilkDrop visualization" />
       {error ? <p className="absolute inset-x-4 bottom-4 z-20 bg-screen/90 p-3 font-mono text-xs text-warn">Butterchurn: {error}</p> : null}
     </>
   );

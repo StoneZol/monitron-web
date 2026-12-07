@@ -1,4 +1,5 @@
 import { AUDIO_BAND_COUNT, AUDIO_BAND_FMAX, AUDIO_BAND_FMIN, type VizBands } from "@/lib/audioBus";
+import type { ButterchurnAudioProfile } from "@/lib/butterchurnAudioProfiles";
 import type { ButterchurnVisualizer } from "butterchurn";
 
 /**
@@ -14,6 +15,7 @@ export function connectButterchurnBus(
   visualizer: ButterchurnVisualizer,
   vizRef: { current: VizBands },
   isLive: () => boolean,
+  getProfile: () => Readonly<ButterchurnAudioProfile>,
 ): void {
   const audio = visualizer.audio;
   const levels = visualizer.renderer.audioLevels;
@@ -36,9 +38,9 @@ export function connectButterchurnBus(
       Math.min(AUDIO_BAND_COUNT - 1, Math.floor(Math.log(hz / AUDIO_BAND_FMIN) / logRange * AUDIO_BAND_COUNT)),
     );
     const phase = i / count * Math.PI * 2;
-    waveBass[i] = Math.sin(phase * 3) * 56;
-    waveMid[i] = Math.sin(phase * 11) * 33;
-    waveHigh[i] = Math.sin(phase * 29) * 17;
+    waveBass[i] = Math.sin(phase * 3);
+    waveMid[i] = Math.sin(phase * 11);
+    waveHigh[i] = Math.sin(phase * 29);
   }
 
   audio.freqArray = freq;
@@ -48,7 +50,9 @@ export function connectButterchurnBus(
   audio.timeArrayR = waveR;
   audio.sampleAudio = () => {
     const viz = vizRef.current;
-    hasAudio = viz.enabled && isLive() && (viz.peak > 0.005 || viz.rms > 0.005);
+    const profile = getProfile();
+    hasAudio = viz.enabled && isLive() &&
+      (viz.peak > profile.signalThreshold || viz.rms > profile.signalThreshold);
     if (!hasAudio) {
       freq.fill(0);
       waveL.fill(0);
@@ -58,14 +62,16 @@ export function connectButterchurnBus(
 
     for (let i = 0; i < count; i++) {
       // MilkDrop's native FFT yields magnitudes in roughly this range.
-      freq[i] = Math.max(0, viz.bands[bandIndex[i]] ?? 0) * 18;
+      freq[i] = Math.max(0, viz.bands[bandIndex[i]] ?? 0) * profile.spectrumGain;
     }
 
     const bass = Math.min(1, viz.bass || viz.bands[3] || 0);
     const mid = Math.min(1, viz.mid || viz.bands[14] || 0);
     const high = Math.min(1, viz.high || viz.bands[25] || 0);
     for (let i = 0; i < count; i++) {
-      const sample = waveBass[i] * bass + waveMid[i] * mid + waveHigh[i] * high;
+      const sample = waveBass[i] * bass * profile.waveBassGain +
+        waveMid[i] * mid * profile.waveMidGain +
+        waveHigh[i] * high * profile.waveHighGain;
       waveL[i] = Math.round(sample);
       waveR[i] = Math.round(-sample);
     }
@@ -76,20 +82,22 @@ export function connectButterchurnBus(
   // Monitron has already derived the musical channels, so use them directly
   // instead of making Butterchurn reanalyse our expanded 32-band spectrum.
   levels.updateAudioLevels = () => {
+    const profile = getProfile();
     if (!hasAudio) {
-      levels.val.fill(1);
-      levels.att.fill(1);
+      levels.val.fill(profile.silenceLevel);
+      levels.att.fill(profile.silenceLevel);
       return;
     }
     const viz = vizRef.current;
     const beat = Math.max(0, Math.min(1, viz.beat));
-    const channels = [viz.bass, viz.mid, viz.high];
-    const gains = [1.6, 1.25, 1.2];
     for (let i = 0; i < 3; i++) {
-      const channel = Math.max(0, Math.min(1, channels[i] || 0));
-      const target = 1 + channel * gains[i] + beat * (i === 0 ? 0.4 : 0.2);
+      const raw = i === 0 ? viz.bass : i === 1 ? viz.mid : viz.high;
+      const gain = i === 0 ? profile.bassGain : i === 1 ? profile.midGain : profile.highGain;
+      const beatGain = i === 0 ? profile.bassBeatGain : i === 1 ? profile.midBeatGain : profile.highBeatGain;
+      const channel = Math.max(0, Math.min(1, raw || 0));
+      const target = profile.silenceLevel + channel * gain + beat * beatGain;
       levels.val[i] = target;
-      levels.att[i] += (target - levels.att[i]) * 0.16;
+      levels.att[i] += (target - levels.att[i]) * profile.levelSmoothing;
     }
   };
 }

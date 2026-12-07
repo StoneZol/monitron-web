@@ -13,6 +13,10 @@ declare module "butterchurn" {
   export type ButterchurnVisualizer = {
     audio: AudioProcessor;
     renderer: {
+      aspectx: number;
+      aspecty: number;
+      invAspectx: number;
+      invAspecty: number;
       audioLevels: {
         val: Float32Array;
         att: Float32Array;
@@ -20,7 +24,7 @@ declare module "butterchurn" {
       };
     };
     loadPreset: (preset: unknown, blendTime: number) => void;
-    setRendererSize: (width: number, height: number) => void;
+    setRendererSize: (width: number, height: number, options?: { pixelRatio?: number }) => void;
     render: () => void;
     loseGLContext: () => void;
   };
@@ -29,7 +33,7 @@ declare module "butterchurn" {
     createVisualizer: (
       audioContext: AudioContext | null,
       canvas: HTMLCanvasElement,
-      options: { width: number; height: number },
+      options: { width: number; height: number; pixelRatio?: number },
     ) => ButterchurnVisualizer;
   };
   export default butterchurn;

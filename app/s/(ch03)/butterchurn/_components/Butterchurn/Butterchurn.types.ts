@@ -7,6 +7,7 @@ export type ButterchurnPrefs = {
   audioSource: AudioSource;
   autoAdvance: boolean;
   onlyFavorites: boolean;
+  randomOrder: boolean;
   intervalSeconds: number;
   blendSeconds: number;
   excluded: string[];
@@ -18,6 +19,7 @@ export const DEFAULT_PREFS: ButterchurnPrefs = {
   audioSource: "off",
   autoAdvance: false,
   onlyFavorites: false,
+  randomOrder: false,
   intervalSeconds: 45,
   blendSeconds: 2,
   excluded: [],

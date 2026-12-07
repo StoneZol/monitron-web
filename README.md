@@ -62,9 +62,11 @@ Without the extension the site still works — visualizer UI stays dormant, scre
 
 ### Butterchurn (channel 25)
 
-`/s/butterchurn` runs the [Butterchurn](https://github.com/jberg/butterchurn) MilkDrop 2 renderer with a curated set from its base preset pack. Presets that failed visual review are listed in `Butterchurn.presets.ts` and hidden from the picker. The scene picker has built-in previous/next buttons and marks scenes included or skipped in rotation; favorite scenes have a star. Auto advance can use all included scenes or only favorites, and skipped scenes stay out of either rotation. The shared visualizer source control selects off, mic, or plugin.
+`/s/butterchurn` runs the [Butterchurn](https://github.com/jberg/butterchurn) MilkDrop 2 renderer with its full base preset pack. The scene picker has built-in previous/next buttons and marks scenes included or skipped in rotation; favorite scenes have a star. Auto advance can use all included scenes or only favorites, in sequence or random order without immediate repeats. Skipped scenes stay out of either rotation. The shared visualizer source control selects off, mic, or plugin.
 
 Butterchurn normally samples a Web Audio node and computes its own FFT. [`lib/butterchurnBus.ts`](lib/butterchurnBus.ts) instead feeds it Monitron's existing 32-band spectrum. Presets receive real spectral levels; waveform shapes use a synthetic wave because the Monitron bus carries no PCM. No second AudioContext or FFT runs on the page for this screen. The engine and preset packages are MIT licensed; the catalog credits their authors.
+
+Tune the common audio mapping in [`lib/butterchurnAudioProfiles.ts`](lib/butterchurnAudioProfiles.ts). Add a preset's exact name to `BUTTERCHURN_AUDIO_OVERRIDES` to override only its exceptional coefficients; all other fields inherit the defaults. `silenceLevel` is 1 by default because some MilkDrop equations break at 0.
 
 ---
 
