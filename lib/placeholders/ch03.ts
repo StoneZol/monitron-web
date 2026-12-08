@@ -7,8 +7,8 @@ export const placeholdersCh03: PlaceholderMeta[] = [
         title: "Butterchurn",
         href: "/s/butterchurn",
         previewSrc: "/s/butterchurn.webp",
-        ogSrc: "/og/monitronOG.png",
-        tags: ["reactive"],
+        ogSrc: "/og/butterchurn.png",
+        tags: ["only reactive"],
         cost: "high",
         ai: { via: "Codex" },
         sources: [
