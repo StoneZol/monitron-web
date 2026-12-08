@@ -148,6 +148,16 @@ function stylePipBody(doc: Document) {
     "margin:0;width:100%;height:100%;background:#000;overflow:hidden;position:relative;";
 }
 
+function copyPageStyles(doc: Document) {
+  // Document PiP is a separate document. Canvas2D screens rely on the page's
+  // utility classes to size their inner wrapper and canvas after adoption.
+  for (const sheet of document.querySelectorAll<HTMLStyleElement | HTMLLinkElement>(
+    'style, link[rel="stylesheet"]',
+  )) {
+    doc.head.append(sheet.cloneNode(true));
+  }
+}
+
 function styleRootFill(root: HTMLElement) {
   root.style.cssText =
     "position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000;";
@@ -234,6 +244,7 @@ async function enterDocumentPip(canvas: HTMLCanvasElement): Promise<boolean> {
     preferInitialWindowPlacement: true,
   });
   pipWindowRef = pipWindow;
+  copyPageStyles(pipWindow.document);
   stylePipBody(pipWindow.document);
   styleRootFill(root);
   pipWindow.document.body.append(root);
