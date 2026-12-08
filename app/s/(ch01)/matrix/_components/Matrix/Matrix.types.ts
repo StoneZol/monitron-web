@@ -9,6 +9,7 @@ export type MatrixControls = {
   twinkleS: number;
   twinkleL: number;
   color: string;
+  peakColor: string;
   fallSpeed: number;
   /** Smooth cruise lift on fall speed */
   speedChannel: ReactiveChannel;

@@ -57,6 +57,7 @@ const COL_STEP_CAP = 12;
 /** Reactive: spectrum energy boosts that column's fall rate */
 const SPECTRUM_DRIVE = 1.55;
 const DEFAULT_COLOR = "#36ff00";
+const DEFAULT_PEAK_COLOR = "#ffffff";
 
 /** Drive → fall punch strength (slider multiplies the dump) */
 const DRIVE_DEFAULT = 2;
@@ -92,6 +93,7 @@ const DEFAULTS: MatrixControls = {
   twinkleS: TWINKLE_DEFAULT_S,
   twinkleL: TWINKLE_DEFAULT_L,
   color: DEFAULT_COLOR,
+  peakColor: DEFAULT_PEAK_COLOR,
   fallSpeed: 10,
   speedChannel: "mid",
   speedDrive: 1.2,
@@ -202,6 +204,7 @@ function migratePrefs(
       DEFAULTS.twinkleL,
     ),
     color: saved.color ?? DEFAULTS.color,
+    peakColor: saved.peakColor ?? DEFAULTS.peakColor,
     fallSpeed: saved.fallSpeed ?? DEFAULTS.fallSpeed,
     speedChannel: channel(saved.speedChannel, DEFAULTS.speedChannel),
     speedDrive: clamp(
@@ -229,6 +232,7 @@ function migratePrefs(
 const useMatrixHook = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fixedHslRef = useRef(hexToHslCss(DEFAULTS.color));
+  const peakColorRef = useRef(new THREE.Color(DEFAULTS.peakColor));
   const twinkleHueRef = useRef(hueDegFromHex(DEFAULTS.color));
   const twinklePulseRef = useRef(createTwinklePulseEnv());
   const twinkleRef = useRef(DEFAULTS.twinkle);
@@ -250,6 +254,7 @@ const useMatrixHook = () => {
   const [twinkleS, setTwinkleSState] = useState(DEFAULTS.twinkleS);
   const [twinkleL, setTwinkleLState] = useState(DEFAULTS.twinkleL);
   const [color, setColorState] = useState(DEFAULTS.color);
+  const [peakColor, setPeakColorState] = useState(DEFAULTS.peakColor);
   const [fallSpeed, setFallSpeedState] = useState(DEFAULTS.fallSpeed);
   const [speedChannel, setSpeedChannelState] = useState(DEFAULTS.speedChannel);
   const [speedDrive, setSpeedDriveState] = useState(DEFAULTS.speedDrive);
@@ -326,6 +331,10 @@ const useMatrixHook = () => {
       twinkleHueRef.current = hueDegFromHex(patch.color);
       setColorState(patch.color);
     }
+    if (patch.peakColor !== undefined) {
+      peakColorRef.current.set(patch.peakColor);
+      setPeakColorState(patch.peakColor);
+    }
     if (patch.fallSpeed !== undefined) {
       fallSpeedRef.current = patch.fallSpeed;
       setFallSpeedState(patch.fallSpeed);
@@ -375,6 +384,7 @@ const useMatrixHook = () => {
     twinkleSRef.current = saved.twinkleS;
     twinkleLRef.current = saved.twinkleL;
     fixedHslRef.current = hexToHslCss(saved.color);
+    peakColorRef.current.set(saved.peakColor);
     twinkleHueRef.current = hueDegFromHex(saved.color);
     fallSpeedRef.current = saved.fallSpeed;
     speedChannelRef.current = saved.speedChannel;
@@ -388,6 +398,7 @@ const useMatrixHook = () => {
     setTwinkleSState(saved.twinkleS);
     setTwinkleLState(saved.twinkleL);
     setColorState(saved.color);
+    setPeakColorState(saved.peakColor);
     setFallSpeedState(saved.fallSpeed);
     setSpeedChannelState(saved.speedChannel);
     setSpeedDriveState(saved.speedDrive);
@@ -431,6 +442,7 @@ const useMatrixHook = () => {
   const setTwinkleS = (value: number) => commitPrefs({ twinkleS: value });
   const setTwinkleL = (value: number) => commitPrefs({ twinkleL: value });
   const setColor = (value: string) => commitPrefs({ color: value });
+  const setPeakColor = (value: string) => commitPrefs({ peakColor: value });
   const setFallSpeed = (value: number) => commitPrefs({ fallSpeed: value });
   const setSpeedChannel = (value: ReactiveChannel) =>
     commitPrefs({ speedChannel: value });
@@ -645,7 +657,7 @@ const useMatrixHook = () => {
         let s: number;
         let l: number;
         if (reactiveOn) {
-          const fullS = Math.max(current.s, 75);
+          const fullS = current.s;
           const idleS = Math.min(fullS, REACTIVE_IDLE_S);
           s = idleS + (fullS - idleS) * flash;
           const baseL = Math.min(current.l * 0.55, REACTIVE_BASE_L);
@@ -654,10 +666,16 @@ const useMatrixHook = () => {
             baseL + flash * REACTIVE_DRIVE_L + punch * REACTIVE_PEAK_L,
           );
         } else {
-          s = Math.max(current.s, 75);
+          s = current.s;
           l = current.l;
         }
         glyphColor = `hsl(${current.h}, ${s}%, ${l}%)`;
+      }
+
+      if (reactiveOn && !twinkleOn && colorChannelRef.current !== "off") {
+        const peakMix = Math.min(1, Math.max(colorRaw, flash, punch) * colorDrive);
+        _tint.set(glyphColor).lerp(peakColorRef.current, peakMix);
+        glyphColor = `#${_tint.getHexString()}`;
       }
 
       const trailScale = 1 - (reactiveOn ? flash : punch) * 0.25;
@@ -749,6 +767,8 @@ const useMatrixHook = () => {
       setTwinkleL,
       color,
       setColor,
+      peakColor,
+      setPeakColor,
       fallSpeed,
       setFallSpeed,
       speedChannel,

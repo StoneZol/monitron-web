@@ -3,7 +3,7 @@
 import { ScreensOverlay } from "@/components/ScreensOverlay";
 import { VisualizerSection } from "@/components/VisualizerSection";
 import {
-  ColorField,
+  ColorTable,
   ControlPanel,
   ControlSection,
   ControlSubSection,
@@ -29,7 +29,7 @@ const INFO = {
     twinkleSpeed: "How fast hue runs a full lap (1 ≈ 6s).",
     twinkleS: "Saturation % for the twinkle hsl().",
     twinkleL: "Lightness % for the twinkle hsl().",
-    colorField: "Fixed glyph color when Twinkle is off.",
+    palette: "Idle = resting glyph color. Peak = audio target (available with mic or plugin while Twinkle is off).",
     rain: "Column drop speed.",
     fallSpeed: "Base column drop speed (higher = faster rain).",
     colorChannel: "Band that punches glyph / twinkle color.",
@@ -50,6 +50,8 @@ const INFO = {
 
 const Matrix = ({ showOverlay = true }: { showOverlay?: boolean }) => {
     const { canvasRef, controls, visualizer } = useMatrixHook();
+    const peakLocked = !visualizer.reactive;
+    const peakStamp = peakLocked ? ({ peak: "audio" } as const) : undefined;
 
     return (
         <div className="relative h-screen w-screen overflow-hidden bg-black select-none">
@@ -88,11 +90,19 @@ const Matrix = ({ showOverlay = true }: { showOverlay?: boolean }) => {
                                     lInfo={INFO.twinkleL}
                                 />
                                 {!controls.twinkle ? (
-                                    <ColorField
-                                        label="Color"
-                                        value={controls.color}
-                                        onChange={controls.setColor}
-                                        info={INFO.colorField}
+                                    <ColorTable
+                                        label="glyph palette"
+                                        info={INFO.palette}
+                                        columns={["idle", "peak"]}
+                                        lockedColumns={peakLocked ? ["peak"] : []}
+                                        columnStamps={peakStamp}
+                                        rows={[{
+                                            label: "glyph",
+                                            cells: [
+                                                { value: controls.color, onChange: controls.setColor },
+                                                { value: controls.peakColor, onChange: controls.setPeakColor },
+                                            ],
+                                        }]}
                                     />
                                 ) : null}
                             </ControlSubSection>
